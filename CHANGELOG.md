@@ -3,7 +3,7 @@
 rhythr is an unofficial community tool and is not affiliated with or
 endorsed by Rhythia or Capo Games.
 
-## Unreleased
+## v0.9.2 (2026-12-02)
 
 - **Grades follow the game's table.** rhythr gave an S only from 99 %; in
   the game it starts at 98 %, so a run between 98 % and 99 % showed an A
