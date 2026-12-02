@@ -3,6 +3,14 @@
 rhythr is an unofficial community tool and is not affiliated with or
 endorsed by Rhythia or Capo Games.
 
+## Unreleased
+
+- **Grades follow the game's table.** rhythr gave an S only from 99 %; in
+  the game it starts at 98 %, so a run between 98 % and 99 % showed an A
+  where the game shows an S. An accuracy under 80 % is an F now, also on
+  a run that was played to the end; rhythr showed a D there. SS, A, B and
+  C are unchanged.
+
 ## v0.9.1 (2026-11-24)
 
 - **Notes have the size they have in the game.** With an imported skin
