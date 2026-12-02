@@ -408,8 +408,8 @@ pub struct HudStats {
     pub ring_fill_at_miss: f32,
 }
 
-/// Letter grade. Six rungs come from the final accuracy; F is separate and
-/// means the run died, which is why it is not in `from_accuracy`.
+/// Letter grade. SS to D come from the accuracy. F is what is left: an
+/// accuracy under 80%, or a run that died whatever it scored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grade {
     SS,
@@ -418,25 +418,26 @@ pub enum Grade {
     B,
     C,
     D,
-    /// The run failed. Not an accuracy band: the game's own results screen
-    /// shows F on a 99.23% run that ran out of health, so a passed run
-    /// never gets one however low it scored.
+    /// Under 80% accuracy, or the run failed. The second is not an accuracy
+    /// band: the game's own results screen shows F on a 99.23% run that
+    /// ran out of health. That is decided where a result is drawn.
     F,
 }
 
 impl Grade {
-    /// Grade from an accuracy percentage (0..100). Official thresholds:
-    /// SS 100%, S ≥99%, A 95-98.99%, B 90-94.99%, C 85-89.99%, D below.
-    /// D really is the floor. F is [`Grade::F`] and comes from failing, not
-    /// from scoring badly, so it is deliberately unreachable from here.
+    /// Grade from an accuracy percentage (0..100). The game's thresholds,
+    /// as the Rhythia team gave them on 2.12.2026: SS 100%, S ≥98%, A ≥95%,
+    /// B ≥90%, C ≥85%, D ≥80%, F below. Before that rhythr had S from 99%
+    /// and D as the floor of a passed run.
     pub fn from_accuracy(acc: f32) -> Grade {
         match acc {
             a if a >= 100.0 => Grade::SS,
-            a if a >= 99.0 => Grade::S,
+            a if a >= 98.0 => Grade::S,
             a if a >= 95.0 => Grade::A,
             a if a >= 90.0 => Grade::B,
             a if a >= 85.0 => Grade::C,
-            _ => Grade::D,
+            a if a >= 80.0 => Grade::D,
+            _ => Grade::F,
         }
     }
 
@@ -1537,34 +1538,37 @@ mod tests {
 
     #[test]
     fn grade_thresholds_are_official() {
-        // Official table: SS 100, S >=99, A 95-98.99, B 90-94.99, C 85-89.99.
+        // The game's table, as the Rhythia team gave it on 2.12.2026 (a
+        // player with an S in the game got an A here): SS 100, S >=98,
+        // A >=95, B >=90, C >=85, D >=80, F below.
         assert_eq!(Grade::from_accuracy(100.0), Grade::SS);
         assert_eq!(Grade::from_accuracy(99.0), Grade::S);
-        assert_eq!(Grade::from_accuracy(98.99), Grade::A);
+        assert_eq!(Grade::from_accuracy(98.0), Grade::S);
+        assert_eq!(Grade::from_accuracy(98.99), Grade::S);
+        assert_eq!(Grade::from_accuracy(97.99), Grade::A);
         assert_eq!(Grade::from_accuracy(95.0), Grade::A);
         assert_eq!(Grade::from_accuracy(94.99), Grade::B);
         assert_eq!(Grade::from_accuracy(90.0), Grade::B);
         assert_eq!(Grade::from_accuracy(89.99), Grade::C);
         assert_eq!(Grade::from_accuracy(85.0), Grade::C);
         assert_eq!(Grade::from_accuracy(84.99), Grade::D);
+        assert_eq!(Grade::from_accuracy(80.0), Grade::D);
+        assert_eq!(Grade::from_accuracy(79.99), Grade::F);
         // Footage fixed points stay consistent: 97.83/95.24 A, 92.31 B.
         assert_eq!(Grade::from_accuracy(97.83), Grade::A);
         assert_eq!(Grade::from_accuracy(92.31), Grade::B);
     }
 
-    /// F is the fail grade, not the bottom of the accuracy ladder. A real
-    /// results screen shows F on a 99.23% run that died at 3:14, and a
-    /// passed run at 44% still shows D, so no accuracy can produce one.
-    /// Getting this backwards would restamp 30% of an ordinary score
-    /// history with a grade the game never gave it.
+    /// Under 80% the grade is F, also for a run that was played to the
+    /// end. rhythr had D as the floor of a passed run until the Rhythia
+    /// team gave the table (2.12.2026); D is the band from 80% to 84.99%.
     #[test]
-    fn accuracy_alone_never_produces_an_f() {
-        for pct in [0.0, 12.5, 44.44, 77.94, 79.99, 80.0, 84.99] {
-            assert_eq!(
-                Grade::from_accuracy(pct),
-                Grade::D,
-                "{pct}% is a low pass, which the game grades D"
-            );
+    fn under_80_percent_is_an_f_and_d_starts_at_80() {
+        for pct in [0.0, 12.5, 44.44, 77.94, 79.99] {
+            assert_eq!(Grade::from_accuracy(pct), Grade::F, "{pct}% is under 80");
+        }
+        for pct in [80.0, 82.5, 84.99] {
+            assert_eq!(Grade::from_accuracy(pct), Grade::D, "{pct}% is a D");
         }
     }
 
